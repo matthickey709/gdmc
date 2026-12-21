@@ -24,7 +24,8 @@ def calcGoodHeightmap(worldSlice):
         any: numpy array containing the calculated heightmap
     """
     hm_mbnl = worldSlice.heightmaps["MOTION_BLOCKING_NO_LEAVES"]
-    heightmapNoTrees = hm_mbnl[:]
+    # copy, so the world slice's own heightmap isn't changed
+    heightmapNoTrees = hm_mbnl.copy()
     area = worldSlice.rect
 
     for x in range(area[2]):

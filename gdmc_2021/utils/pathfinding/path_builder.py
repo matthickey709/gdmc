@@ -18,14 +18,19 @@ class PathBuilder:
     """
 
     def __init__(self, start: (int, int), goal: (int, int), world_slice: 'WorldSlice',
-                 legal_actions: np.array, path_config: dict, build_in_minecraft: True):
+                 legal_actions: np.array, path_config: dict, build_in_minecraft: True,
+                 heightmap: np.array = None):
+        """
+        :param heightmap: the build area's heightmap from mapUtils.calcGoodHeightmap. Pass it in when building several
+            paths, so it isn't recalculated for each one.
+        """
         self.legal_actions = legal_actions
         # path options
         self.path_config = path_config
         self.path_width = path_config['path_width']
 
         self.world_slice = world_slice
-        self.heightmap = mapUtils.calcGoodHeightmap(world_slice)
+        self.heightmap = heightmap if heightmap is not None else mapUtils.calcGoodHeightmap(world_slice)
         # (x,z) coordinates of start and goal in Minecraft world coordinates
         self.world_start = start
         self.world_goal = goal

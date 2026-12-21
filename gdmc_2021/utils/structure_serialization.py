@@ -1,3 +1,5 @@
+from functools import lru_cache
+
 import numpy as np
 
 from config import Config
@@ -81,12 +83,14 @@ def save_3d_to_file(filename: str, data: np.array) -> None:
     np.savetxt(filename, reshaped, fmt='%s')
 
 
+@lru_cache(maxsize=None)
 def reload_3d_from_file(filename: str, shaping_factor: int) -> np.array:
     """
 
     :param filename:
     :param shaping_factor: how many blocks (inclusive) from the lowest point of the structure to the highest
-    :return:
+    :return: array indexed [x][z][y]. Each file is only read once, and later calls share the same array, so don't
+        modify it.
     """
     loaded = np.loadtxt(filename, dtype=str)
     to_return = loaded.reshape(loaded.shape[0], loaded.shape[1] // shaping_factor, shaping_factor)

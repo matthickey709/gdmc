@@ -82,39 +82,45 @@ def intersects(x_, z_, rects):
     return False
 
 
-def determine_legal_actions(world_slice: 'WorldSlice', building_lots: list) -> np.array:
-    heightmap = world_slice.heightmaps["MOTION_BLOCKING_NO_LEAVES"]
-    # use bitmask to determine legal actions
-    legal_actions = np.full_like(heightmap, 0)
+def determine_legal_actions(world_slice: 'WorldSlice', building_lots: list, heightmap: np.array = None) -> np.array:
+    """
+    Works out which of the eight moves a player can make from each column of the build area: the move has to stay in
+    the build area, stay off building lots and climb or drop at most one block.
+    Done with whole-array numpy operations, one per move, instead of a Python loop over every column.
+    :param world_slice: used for its MOTION_BLOCKING_NO_LEAVES heightmap if heightmap isn't given
+    :param building_lots: (x start, z start, x length, z length) of each lot, in world coordinates
+    :param heightmap: heightmap of the build area, indexed with local coordinates
+    :return: array of the same shape as the heightmap, holding a Movements bitmask of the legal moves from each column
+    """
+    if heightmap is None:
+        heightmap = world_slice.heightmaps["MOTION_BLOCKING_NO_LEAVES"]
+    size_x, size_z = heightmap.shape
+    origin_x, origin_z = Config().build_area_origin
+    # build area in local coordinates, end exclusive
+    area_x0, area_z0 = Config().build_area_rect[0] - origin_x, Config().build_area_rect[1] - origin_z
+    area_x1, area_z1 = Config().build_area_rect[2] - origin_x, Config().build_area_rect[3] - origin_z
 
-    def is_legal_action(x_, z_, action_):
-        """
-        Determine if starting at (x_,z_) and taking action_ is legal.
-        :param x_: x-coordinate in world space
-        :param z_: z-coordinate in world space
-        :param action_: [x,z] motion where x,z is one of [-1,0,1]
-        :return:
-        """
-        rx, rz = x_ + action_[0], z_ + action_[1]
-        # make sure rx, rz is inside the build area
-        if rx < Config().build_area_rect[0] \
-                or rz < Config().build_area_rect[1] \
-                or rx >= Config().build_area_rect[2] \
-                or rz >= Config().build_area_rect[3]:
-            return False
-        # if it's on the grid, see if we can move this way as a player and ensure we aren't paving over building lots
-        if intersects(rx, rz, building_lots):
-            return False
-        y = blockUtils.heightAt(x_, z_, heightmap)
-        ry = blockUtils.heightAt(rx, rz, heightmap)
-        return ry - 1 <= y <= ry + 1
+    # Which columns are on a building lot. Every move ends at most one block outside the heightmap, so the mask
+    # covers the heightmap plus a one block border, and is indexed with local coordinates + 1.
+    on_lot = np.zeros((size_x + 2, size_z + 2), dtype=bool)
+    for lot_x, lot_z, lot_len_x, lot_len_z in building_lots:
+        x0 = max(lot_x - origin_x + 1, 0)
+        z0 = max(lot_z - origin_z + 1, 0)
+        x1 = min(lot_x + lot_len_x - origin_x + 1, size_x + 2)
+        z1 = min(lot_z + lot_len_z - origin_z + 1, size_z + 2)
+        if x0 < x1 and z0 < z1:
+            on_lot[x0:x1, z0:z1] = True
 
-    for x in range(heightmap.shape[0]):
-        for z in range(heightmap.shape[1]):
-            for action in blockUtils.EIGHT_DIRECTIONAL:
-                if is_legal_action(x + Config().build_area_origin[0], z + Config().build_area_origin[1], action):
-                    bm = blockUtils.Movements.bitmaskFromDirections([action])
-                    legal_actions[x][z] |= bm
+    xs, zs = np.meshgrid(np.arange(size_x), np.arange(size_z), indexing="ij")
+    legal_actions = np.zeros_like(heightmap)
+    for action in blockUtils.EIGHT_DIRECTIONAL:
+        to_x, to_z = xs + action[0], zs + action[1]
+        legal = (to_x >= area_x0) & (to_z >= area_z0) & (to_x < area_x1) & (to_z < area_z1)
+        legal &= ~on_lot[to_x + 1, to_z + 1]
+        # Like heightAt, a destination off the heightmap takes the height at the nearest edge
+        to_height = heightmap[np.clip(to_x, 0, size_x - 1), np.clip(to_z, 0, size_z - 1)]
+        legal &= np.abs(to_height - heightmap) <= 1
+        legal_actions[legal] |= blockUtils.Movements.bitmaskFromDirections([action])
     return legal_actions
 
 

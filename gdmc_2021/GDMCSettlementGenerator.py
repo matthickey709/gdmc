@@ -288,7 +288,7 @@ class GDMCSettlementGenerator:
             print("Generating MST of structures in the settlement")
             mst = dict(pathfinding_utils.create_mst_from_graph(graph))
             print("Determining legal actions for build area")
-            legal_actions = pathfinding_utils.determine_legal_actions(self.WORLD_SLICE, plots)
+            legal_actions = pathfinding_utils.determine_legal_actions(self.WORLD_SLICE, plots, heightmap=self.HEIGHTMAP)
             path_config = {
                 'path_width': 1,
                 'paving_block': 'black_concrete',
@@ -306,7 +306,8 @@ class GDMCSettlementGenerator:
                 for neighbour in list(mst[node]):
                     builder = PathBuilder(start=self.pathfinding_points[node], goal=self.pathfinding_points[neighbour],
                                           world_slice=self.WORLD_SLICE, legal_actions=legal_actions,
-                                          path_config=path_config, build_in_minecraft=True)
+                                          path_config=path_config, build_in_minecraft=True,
+                                          heightmap=self.HEIGHTMAP)
                     builder.build_path()
 
         if Config().use_batching:
