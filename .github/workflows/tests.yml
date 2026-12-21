@@ -8,8 +8,11 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # ubuntu-latest is Ubuntu 26.04, which has no Python 3.9 build. 24.04 still has both versions in the matrix.
+    runs-on: ubuntu-24.04
     strategy:
+      # Report every Python version instead of cancelling the rest when one fails
+      fail-fast: false
       matrix:
         python-version: ["3.9", "3.12"]
     defaults:
